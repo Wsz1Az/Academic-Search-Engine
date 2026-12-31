@@ -1,69 +1,51 @@
-# 信息检索系统（ACM 论文）
+# Academic-Search-Engine
 
-基于本地语料的向量空间检索演示项目：倒排索引、TF-IDF 加权与余弦相似度排序，FastAPI 后端 + React 前端。
+[English](README.en.md)　·　`python`  ·  `fastapi`  ·  `react`  ·  `information-retrieval`  ·  `tf-idf`
 
-## 项目结构
+从论文文本构建倒排索引，用 TF-IDF 和余弦相似度排序。用户可逐条标记相关性，检查前十条结果的质量。
 
-```
-information_retrieval/
-├── run_backend.py       # 从根目录启动后端（推荐）
-├── backend/             # 后端相关文件
-│   ├── main.py          # FastAPI 入口
-│   ├── utils.py         # 公共工具（停用词、分词、parse_doc_meta）
-│   ├── build_index.py   # 统一索引构建（推荐，一步生成全部）
-│   ├── preprocess.py    # 仅生成 key_words.json
-│   ├── generate_text_vector.py   # 生成 text_vector、idf
-│   ├── generate_binary_index.py  # 生成二进制索引
-│   ├── requirements.txt # 后端依赖
-│   ├── papers/          # 论文数据（*.txt，文件名为数字 doc_id）
-│   ├── data/            # 索引数据（JSON + 二进制）
-│   │   ├── key_words.json
-│   │   ├── rev_index.json
-│   │   ├── text_vector.json
-│   │   ├── idf.json
-│   │   ├── *.pkl
-│   │   └── *.npy
-│   ├── rate.txt         # 用户评分记录
-│   └── evaluation.json  # 人工评价记录 (P@k, MAP)
-├── ACM_spiders/         # Scrapy 爬虫
-├── src/                 # React 前端
-└── docs/report.md       # 实验报告
+<img src="media/demo.gif" alt="实测输出回放 · 模块测试" width="820">
+
+*实测输出回放 · 模块测试* · [静态截图](media/run.png)
+
+## 快速开始
+
+第一条命令独立运行。完整检索需按 [报告](docs/report.md) 准备合法语料到 backend/papers。另开终端进入 src，执行 npm ci 和 npm run dev。
+
+```shell
+python benchmark.py
+
+pip install -r requirements.txt
+cd backend
+python build_index.py
+cd ..
+python run_backend.py
 ```
 
-## 快速启动
+代码入口　[`backend/main.py`](backend/main.py)　·　[中文使用说明](GUIDE.zh-CN.md)
 
-1. **安装依赖**
-   ```bash
-   pip install -r requirements.txt
-   python -c "import nltk; nltk.download('wordnet'); nltk.download('omw-1.4')"
-   ```
-   若未执行上一行，首次检索时 `utils.get_lemmatizer()` 也会尝试自动下载 NLTK 语料（需联网）。
+## 架构
 
-2. **启动后端**
-   ```bash
-   python run_backend.py
-   ```
-   或进入 backend 目录：`cd backend && python main.py`
+```mermaid
+flowchart LR
+P[Paper files] --> B[Index builder] --> I[Vectors and postings]
+I --> A[FastAPI]
+A <--> R[React]
+A --> M[Evaluation]
+```
 
-3. **启动前端**
-   ```bash
-   cd src && npm install && npm run dev
-   ```
+## 业务流程
 
-4. 访问 http://localhost:3000 进行检索（默认连接本机 `127.0.0.1:8000` 后端，可在 `src/src/App.jsx` 中修改 `API_BASE`）
+```mermaid
+flowchart TD
+Q[Query] --> T[Normalize terms] --> C[Find candidates] --> S[Rank by cosine similarity]
+S --> J[Label results] --> E[Compute precision and AP]
+```
 
-5. **测试关键词示例**
-   - `AI tech`、`machine learning`、`deep learning`：人工智能与机器学习
-   - `computer vision`、`image detection`：计算机视觉与图像检测
-   - `natural language`、`NLP`：自然语言处理
-   - `neural network`、`transformer`：神经网络与 Transformer
-   - `graph`、`knowledge`：图与知识相关
-   - `recommendation`、`sentiment`：推荐与情感分析
+## 实验与边界
 
-6. **重建索引（新增/更新论文后）**  
-   优先使用 `build_index.py` 扫描 `papers/*.txt` 全量构建 `key_words.json`、`rev_index.json`、`text_vector.json`、`idf.json`、二进制索引与 `doc_meta.pkl`。仅运行 `preprocess.py` 不会生成倒排索引与完整向量。
-   ```bash
-   cd backend && python build_index.py
-   ```
+十条合成结果中第 1、3、6 条相关，每批评估 10,000 次。代码中的 map 字段在单次查询中表示 AP，不能据此推断真实检索质量。
 
-更多设计与实验说明见 `docs/report.md`。
+**P@5 = 0.40 · P@10 = 0.30 · AP = 0.7222 · 1.868 µs/list**
+
+在 Windows、Python 3.13 下运行 [benchmark.py](benchmark.py)，取 7 批平均单次耗时的中位数。GIF 依次展示同一次实验的输出。
